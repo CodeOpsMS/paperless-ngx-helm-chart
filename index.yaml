@@ -3,6 +3,67 @@ entries:
   paperless-ngx:
   - annotations:
       artifacthub.io/changes: |
+        - kind: changed
+          description: Upgrade Paperless-ngx from 3.3.4 to 3.5.1, including upstream dependency security updates
+        - kind: fixed
+          description: Send an allowed HTTP Host in Kubernetes probes and the Helm Service test
+      artifacthub.io/containsSecurityUpdates: "true"
+      artifacthub.io/images: |
+        - name: Paperless-ngx
+          image: ghcr.io/paperless-ngx/paperless-ngx@sha256:8508853b8a0f8394074260957d0be186c8c64f346973b24a7583de4580f306b9
+        - name: PostgreSQL
+          image: docker.io/bitnamilegacy/postgresql@sha256:926356130b77d5742d8ce605b258d35db9b62f2f8fd1601f9dbaef0c8a710a8d
+        - name: Valkey
+          image: docker.io/valkey/valkey:9.0.5@sha256:4c64dfeae602349cd38b70ecfc631ab99624283cd975f34f96a72c6050f1b890
+        - name: Helm test
+          image: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+      artifacthub.io/links: |
+        - name: Chart source
+          url: https://github.com/CodeOpsMS/paperless-ngx-helm-chart
+        - name: Paperless-ngx project
+          url: https://github.com/paperless-ngx/paperless-ngx
+        - name: Forked from WrenIX
+          url: https://codeberg.org/wrenix/helm-charts/src/branch/main/paperless-ngx
+      artifacthub.io/prerelease: "false"
+    apiVersion: v2
+    appVersion: 3.5.1
+    created: "2026-12-06T15:46:51.255085844Z"
+    dependencies:
+    - condition: postgresql.enabled
+      name: postgresql
+      repository: oci://docker.io/bitnamicharts
+      version: 16.7.27
+    - condition: valkey.internal
+      name: valkey
+      repository: https://valkey.io/valkey-helm/
+      version: 0.9.4
+    description: A community Helm chart for Paperless-ngx, a document management system
+      that transforms physical documents into a searchable online archive.
+    digest: 6c4009c1e0014e7f058290d21462e2d933e82966ce193c698d6716567baf5d46
+    home: https://github.com/CodeOpsMS/paperless-ngx-helm-chart
+    icon: https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/assets/logo_leaf.svg
+    keywords:
+    - paperless
+    - paperless-ng
+    - paperless-ngx
+    - dms
+    - document
+    kubeVersion: '>=1.34.0-0'
+    maintainers:
+    - email: codeopsms@users.noreply.github.com
+      name: CodeOpsMS
+      url: https://github.com/CodeOpsMS
+    name: paperless-ngx
+    sources:
+    - https://github.com/CodeOpsMS/paperless-ngx-helm-chart
+    - https://github.com/paperless-ngx/paperless-ngx
+    - https://codeberg.org/wrenix/helm-charts/src/branch/main/paperless-ngx
+    type: application
+    urls:
+    - https://codeopsms.github.io/paperless-ngx-helm-chart/paperless-ngx-0.4.4.tgz
+    version: 0.4.4
+  - annotations:
+      artifacthub.io/changes: |
         - kind: added
           description: Expose Paperless through an optional Gateway API HTTPRoute with forwarding and redirect rules
       artifacthub.io/containsSecurityUpdates: "false"
@@ -25,7 +86,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: 3.3.4
-    created: "2026-12-06T14:32:07.47997209Z"
+    created: "2026-12-06T15:46:51.246570695Z"
     dependencies:
     - condition: postgresql.enabled
       name: postgresql
@@ -84,7 +145,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: 3.3.4
-    created: "2026-12-06T14:32:07.472194624Z"
+    created: "2026-12-06T15:46:51.237913333Z"
     dependencies:
     - condition: postgresql.enabled
       name: postgresql
@@ -149,7 +210,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: 3.3.4
-    created: "2026-12-06T14:32:07.464629385Z"
+    created: "2026-12-06T15:46:51.228814646Z"
     dependencies:
     - condition: postgresql.enabled
       name: postgresql
@@ -228,7 +289,7 @@ entries:
       artifacthub.io/prerelease: "false"
     apiVersion: v2
     appVersion: 3.1.3
-    created: "2026-12-06T14:32:07.456853769Z"
+    created: "2026-12-06T15:46:51.220577108Z"
     dependencies:
     - condition: postgresql.enabled
       name: postgresql
@@ -307,7 +368,7 @@ entries:
       artifacthub.io/prerelease: "true"
     apiVersion: v2
     appVersion: 3.0.5
-    created: "2026-12-06T14:32:07.448926228Z"
+    created: "2026-12-06T15:46:51.212574383Z"
     dependencies:
     - condition: postgresql.enabled
       name: postgresql
@@ -352,7 +413,7 @@ entries:
           url: https://codeberg.org/wrenix/helm-charts/src/branch/main/paperless-ngx
     apiVersion: v2
     appVersion: 2.20.15
-    created: "2026-12-06T14:32:07.44129008Z"
+    created: "2026-12-06T15:46:51.204078915Z"
     dependencies:
     - condition: postgresql.enabled
       name: postgresql
@@ -396,7 +457,7 @@ entries:
           url: https://codeberg.org/wrenix/helm-charts/src/branch/main/paperless-ngx
     apiVersion: v2
     appVersion: 2.20.15
-    created: "2026-12-06T14:32:07.434232519Z"
+    created: "2026-12-06T15:46:51.196967195Z"
     dependencies:
     - condition: postgresql.enabled
       name: postgresql
@@ -432,7 +493,7 @@ entries:
     version: 0.3.22
   - apiVersion: v2
     appVersion: 2.20.15
-    created: "2026-12-06T14:32:07.426940353Z"
+    created: "2026-12-06T15:46:51.189576086Z"
     dependencies:
     - condition: postgresql.enabled
       name: postgresql
@@ -468,7 +529,7 @@ entries:
     version: 0.3.21
   - apiVersion: v2
     appVersion: 2.20.15
-    created: "2026-12-06T14:32:07.4196087Z"
+    created: "2026-12-06T15:46:51.18114874Z"
     dependencies:
     - condition: postgresql.enabled
       name: postgresql
@@ -502,4 +563,4 @@ entries:
     urls:
     - https://codeopsms.github.io/paperless-ngx-helm-chart/paperless-ngx-0.3.20.tgz
     version: 0.3.20
-generated: "2026-12-06T14:32:07.411526163Z"
+generated: "2026-12-06T15:46:51.172574618Z"
