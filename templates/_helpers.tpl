@@ -64,7 +64,14 @@ If release name contains chart name it will be used as a full name.
 {{- end -}}
 {{- printf "%s://%s" $route.scheme $host -}}
 {{- else -}}
-{{- printf "%s://%s" (ternary "https" "http" (not (empty .Values.ingress.tls))) (first .Values.ingress.hosts).host -}}
+{{- $host := "" -}}
+{{- range .Values.ingress.hosts -}}
+  {{- if not (hasPrefix "*." .host) -}}
+    {{- $host = .host -}}
+    {{- break -}}
+  {{- end -}}
+{{- end -}}
+{{- printf "%s://%s" (ternary "https" "http" (not (empty .Values.ingress.tls))) (required "set config.url when ingress.hosts contains only wildcards" $host) -}}
 {{- end -}}
 {{- end -}}
 

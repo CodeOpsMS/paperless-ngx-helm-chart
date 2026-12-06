@@ -49,22 +49,23 @@ Identify the successful Helm CI run for the upgrade PR and download its
 candidate without rebuilding it locally:
 
 ```bash
-gh run list --workflow helm-ci.yml --branch codex/release-paperless-3.3.4
+gh run list --workflow helm-ci.yml --branch chore/update-paperless-ngx-3.5.1
 gh run download <run-id> --name paperless-ngx-candidate-<run-id>-<run-attempt> \
-  --dir /tmp/paperless-ngx-0.4.1-candidate
+  --dir /tmp/paperless-ngx-0.4.4-candidate
 ```
 
 Record the SHA-256 hash of the downloaded package in the PR acceptance comment.
 
-## Select all three upgrade baselines
+## Select the upgrade baselines
 
-Run all three upgrade paths against that exact candidate:
+The full CI matrix tests the packaged candidate against these releases.
 
 | Baseline chart | Baseline Paperless | Purpose |
 | --- | --- | --- |
 | `0.3.23` | `2.20.15` | Validate the major-version database and search migration |
 | `0.4.0-experimental.1` | `3.0.5` | Validate updates from an existing Paperless 3 preview |
-| `0.4.0` | `3.1.3` | Validate updates from the previous stable chart |
+| `0.4.0` | `3.1.3` | Validate updates from the first stable Paperless 3 chart |
+| `0.4.3` | `3.3.4` | Validate the direct update and the parent-child tag relationship after migration |
 
 `BASE_CHART_VERSION` selects the released chart from `BASE_CHART_REPOSITORY`
 (the project's Helm repository by default). `BASE_CHART_PACKAGE` selects an
@@ -78,6 +79,7 @@ released archives and checks these SHA-256 values before installing them:
 | `0.3.23` | `6202d81c112d3e810d9abb37e16d5aa141a7b6a4e85911d4ff0c257f275beb22` |
 | `0.4.0-experimental.1` | `fcd72197aeb88735f64ba571d65ff882999ada4507238ce86bc7ee5e952d72df` |
 | `0.4.0` | `9302bab2f19d01eaa79531297919abd57d8f44880e04cab4b69ee76a29511e58` |
+| `0.4.3` | `cded42a3fdb5a5a0d4826d56eb98b457964df684efa87ef6719e432dec62c82a` |
 
 The Paperless 2 baseline seeds a Whoosh saved query using
 `note:E2E AND custom_field:E2E`; the candidate must migrate it to
@@ -85,6 +87,12 @@ The Paperless 2 baseline seeds a Whoosh saved query using
 uses that Tantivy query and API v10 before the upgrade. The runner determines
 this from the installed baseline's declared application version, rather than
 treating every upgrade as a Paperless 2 migration.
+
+The direct upgrade from `0.4.3` also checks an existing child tag's parent.
+Every candidate must generate a WebP thumbnail for a newly consumed PDF,
+complete an asynchronous bulk edit in Celery, and return the updated document
+through the API. HTTP checks cover the public host, localhost, and an
+unconfigured host.
 
 ## Authenticate to Rancher
 
@@ -195,11 +203,11 @@ BASE_HELM_BIN=/opt/homebrew/bin/helm \
 BASE_CHART_VERSION=0.3.23 \
 KUBE_CONTEXT=suseai \
 EXPECTED_KUBE_SERVER=https://rancherai.laemmerzahl.de/k8s/clusters/c-gf4m7 \
-NAMESPACE=paperless-v2-to-v334-e2e \
+NAMESPACE=paperless-v2-to-v351-e2e \
 RELEASE=paperless-v3-e2e \
 CLEANUP_NAMESPACE=false \
 scripts/paperless-e2e.sh upgrade \
-  /tmp/paperless-ngx-0.4.1-candidate/paperless-ngx-0.4.1.tgz
+  /tmp/paperless-ngx-0.4.4-candidate/paperless-ngx-0.4.4.tgz
 ```
 
 Repeat for the existing Paperless 3 preview in a different namespace. The
@@ -213,19 +221,19 @@ BASE_CHART_VERSION=0.4.0-experimental.1 \
 BASE_CHART_PACKAGE=/tmp/paperless-ngx-baselines/paperless-ngx-0.4.0-experimental.1.tgz \
 KUBE_CONTEXT=suseai \
 EXPECTED_KUBE_SERVER=https://rancherai.laemmerzahl.de/k8s/clusters/c-gf4m7 \
-NAMESPACE=paperless-v305-to-v334-e2e \
+NAMESPACE=paperless-v305-to-v351-e2e \
 RELEASE=paperless-v3-e2e \
 CLEANUP_NAMESPACE=false \
 scripts/paperless-e2e.sh upgrade \
-  /tmp/paperless-ngx-0.4.1-candidate/paperless-ngx-0.4.1.tgz
+  /tmp/paperless-ngx-0.4.4-candidate/paperless-ngx-0.4.4.tgz
 ```
 
 Omit `BASE_CHART_PACKAGE` to download the selected `BASE_CHART_VERSION` from
 the Helm repository instead. `BASE_HELM_BIN` may differ from `HELM_BIN` to
 exercise a Helm 3-to-4 upgrade. CI covers Helm 3-to-3, Helm 3-to-4, and Helm
-4-to-4 for the 2.20.15 baseline, plus Helm 4-to-4 for the 3.0.5 and 3.1.3 baselines. Repeat the preview
-example with `BASE_CHART_VERSION=0.4.0`, its matching baseline archive, and
-a new namespace to test stable 3.1.3. Run
+4-to-4 for the 2.20.15 baseline, plus Helm 4-to-4 for the 3.0.5, 3.1.3 and 3.3.4 baselines. To test a
+stable baseline, set `BASE_CHART_VERSION` to `0.4.0` or `0.4.3`, select its
+matching archive and use a new namespace. Run
 the examples sequentially because they use the same local forwarding port.
 
 Use a new, dedicated namespace and never point the runner at a production
@@ -280,7 +288,7 @@ After evidence is captured, remove the namespace:
 ```bash
 set -euo pipefail
 context=suseai
-namespace=paperless-v2-to-v334-e2e
+namespace=paperless-v2-to-v351-e2e
 release=paperless-v3-e2e
 expected_server=https://rancherai.laemmerzahl.de/k8s/clusters/c-gf4m7
 

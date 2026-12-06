@@ -1,9 +1,8 @@
-# Upgrade to stable chart 0.4.1 and Paperless-ngx 3
+# Upgrade to chart 0.4.4 and Paperless-ngx 3.5.1
 
-Chart `0.4.1` is the stable release for Paperless-ngx 3.3.4.
-It supports upgrading the Paperless 2 baseline, the previous Paperless 3
-preview, and stable chart 0.4.0 with Paperless 3.1.3. Normal Helm version
-resolution now selects this Paperless 3 chart.
+Chart `0.4.4` deploys Paperless-ngx 3.5.1. Supported starting points include
+the Paperless 2 baseline, the Paperless 3 preview, and stable charts
+`0.4.0` and `0.4.3`.
 Pin `--version 0.3.23` until the migration from Paperless 2 is prepared;
 unversioned upgrades can cross this application/database migration boundary.
 The historical Paperless 2 chart remains available, but is not a
@@ -22,18 +21,18 @@ copy of production data before scheduling the production change.
 | `0.3.23` | `2.20.15` | Full v2-to-v3 migration, including values, checksums, and search index |
 | `0.4.0-experimental.1` | `3.0.5` | Existing v3 database upgrade; retain its completed v3 migrations, Secrets, and PVCs |
 | `0.4.0` | `3.1.3` | Existing stable v3 database upgrade; retain Secrets and PVCs |
+| `0.4.3` | `3.3.4` | Direct upgrade with tag and note migrations and stricter HTTP host validation |
 
 - Only an existing **Paperless 2** installation must first reach exactly
   `2.20.15`. Its migration
   `documents.1075_workflowaction_order` must already be applied. Paperless 3
   refuses to start from any other Paperless 2 migration state.
-- An existing valid Paperless 3 database can upgrade directly to `3.3.4`; do
-  not downgrade it to Paperless 2 or attempt to replay the v2 migrations.
+- An existing valid Paperless 3 database can upgrade directly to `3.5.1`.
 - Upgrade the existing database and PVCs in place. Upstream only recommends
   import between matching Paperless versions, and an import must target a fully
   empty installation. Treat a Paperless 2 export as supplemental backup, not as
   a guaranteed Paperless 3 migration or rollback path.
-- Upgrade directly to `3.3.4`; do not stop on the broken `3.0.1` migration.
+- Upgrade directly to `3.5.1` to skip the broken `3.0.1` migration.
 - Do not combine this change with an additional PostgreSQL/Valkey major-version,
   storage-class, ingress, or authentication-provider migration.
 - Ensure Kubernetes is at least `1.34`. On amd64, x86-64-v2 is required for the
@@ -54,17 +53,44 @@ kubectl exec deployment/paperless-ngx -n paperless-ngx -- \
   grep -F '[X] 1075_workflowaction_order'
 ```
 
-For an existing 3.0.5 or 3.1.3 installation, confirm `manage.py migrate --check`
+For an existing 3.0.5, 3.1.3 or 3.3.4 installation, confirm `manage.py migrate --check`
 succeeds before maintenance instead. Follow the same backup, queue drain,
 complete application shutdown, and acceptance procedure below. The v2-only
 encryption removal, variable renames, task-history clearing, SHA-256 conversion,
 and Whoosh migration should already be complete. Paperless 3.1 adds database
 migrations for saved-view icons, workflow actions, and remote OCR settings.
 
-## Changes since Paperless 3.1.3
+## Upgrading from Paperless 3.3.4
 
-The target is [Paperless 3.3.4](https://github.com/paperless-ngx/paperless-ngx/releases/tag/v3.3.4),
-published on 2026-10-22. This security maintenance release updates certifi/uv
+Chart `0.4.4` pins the official Paperless 3.5.1 image index for linux/amd64
+and linux/arm64 at `sha256:8508853b8a0f8394074260957d0be186c8c64f346973b24a7583de4580f306b9`.
+The bundled PostgreSQL and Valkey versions are the same as in chart `0.4.3`.
+
+- Check the public HTTP(S) origin in `config.url`. Paperless now accepts its
+  host and `localhost` by default. List other names used by scanners, proxies
+  and in-cluster clients in `env.PAPERLESS_ALLOWED_HOSTS`, for example
+  `"scan.example.com,paperless.internal"`. Specify a concrete public URL for
+  wildcard-only routes or ingress. Use `localhost` for direct port-forwards.
+- Back up the database, files and Secrets together, drain queued work, and
+  stop the old application as described below. Django migrates tag tree
+  metadata, workflow types and note formats. After startup, verify nested
+  tags and existing notes alongside a document upload and download.
+- Poppler generates PDF thumbnails. Upstream deprecated
+  `PAPERLESS_CONVERT_BINARY`, `PAPERLESS_CONVERT_TMPDIR`,
+  `PAPERLESS_CONVERT_MEMORY_LIMIT` and `PAPERLESS_GS_BINARY`. Remove obsolete
+  overrides and check a representative thumbnail.
+- Bulk document edits now run in Celery. API clients that depend on the result
+  must wait for the returned task ID to succeed before reading the change.
+  API versions 9 and 10 are supported. Version 10 is the default.
+
+See the [3.5.1 release](https://github.com/paperless-ngx/paperless-ngx/releases/tag/v3.5.1),
+[configuration reference](https://github.com/paperless-ngx/paperless-ngx/blob/v3.5.1/docs/configuration.md#PAPERLESS_ALLOWED_HOSTS)
+and [bulk API documentation](https://github.com/paperless-ngx/paperless-ngx/blob/v3.5.1/docs/api.md#bulk-editing).
+
+## Changes from Paperless 3.1.3 to 3.3.4
+
+[Paperless 3.3.4](https://github.com/paperless-ngx/paperless-ngx/releases/tag/v3.3.4)
+was published on 2026-10-22. This security maintenance release updates certifi/uv
 for the eMudhra/emSign certificate incident and includes Pillow and aiohttp
 security updates. Chart 0.4.1 pins the official amd64/arm64 image index at
 `sha256:9bc6e8248891bcfa6f52fffe8b81e4ea8cae75790c3ec1b9906961a7ba55c969`.
@@ -121,8 +147,7 @@ The advisory lists versions through 3.1.1 as affected by path traversal when
 `PAPERLESS_FILENAME_FORMAT_REMOVE_NONE` is enabled and a user can influence the
 filename template or relevant metadata. Upgrade to the patched release.
 Historical chart 0.4.0 promoted the reviewed 3.1.3 image to stable.
-Chart 0.4.1 now updates that image to 3.3.4; database and broker engine
-major versions remain unchanged.
+Chart 0.4.1 updated the application image to 3.3.4.
 
 The [3.1.0 release](https://github.com/paperless-ngx/paperless-ngx/releases/tag/v3.1.0)
 fixes explicit search-language startup, orphaned Tantivy segment growth, and
@@ -155,7 +180,7 @@ for the exact settings and defaults.
 
 ## Paperless 3 preflight
 
-Review the official [v3 migration guide for 3.3.4](https://github.com/paperless-ngx/paperless-ngx/blob/v3.3.4/docs/migration-v3.md)
+Review the official [v3 migration guide for 3.5.1](https://github.com/paperless-ngx/paperless-ngx/blob/v3.5.1/docs/migration-v3.md)
 and resolve every applicable item. The v2 migration changes below apply only
 when crossing from Paperless 2; existing v3 installations should verify the
 resulting settings and data rather than repeat already completed migrations:
@@ -247,7 +272,7 @@ resulting settings and data rather than repeat already completed migrations:
   replica, especially on NFS/RWX storage. For MariaDB with binary logging, use
   `binlog_format=ROW`. The chart's default PostgreSQL path is unaffected.
 - Rebuild and retest custom images and native extensions. Paperless 3 requires
-  Python 3.11 or newer; the official 3.3.4 image uses Python 3.14 on Debian
+  Python 3.11 or newer; the official 3.5.1 image uses Python 3.14 on Debian
   Trixie. A ZIP export using the new `zstd` compression option requires Python
   3.14 or newer on both export and import runtimes; `deflated` remains the
   portable default.
@@ -270,7 +295,7 @@ its default database. Before shutting down Paperless 2, run its documented
 `decrypt_documents` management command if document or thumbnail encryption was
 ever enabled, and verify that no encrypted files remain.
 
-The `0.4.1` values schema rejects chart-managed settings and
+The `0.4.4` values schema rejects chart-managed settings and
 removed Paperless 2 variables when they are supplied through `env`.
 `env.PAPERLESS_ENABLE_FLOWER` must be a YAML boolean. `false` is rendered as
 an empty environment value so the image actually disables Flower; a quoted
@@ -279,13 +304,13 @@ an empty environment value so the image actually disables Flower; a quoted
 
 ## Values migration
 
-Create a reviewed values file from the `0.4.1` defaults. For
-chart `0.3.23`, apply the mappings below. For `0.4.0-experimental.1` or `0.4.0`, retain the
+Create a reviewed values file from the `0.4.4` defaults. For
+chart `0.3.23`, apply the mappings below. For the Paperless 3 baselines, retain the
 already migrated Secret references and storage configuration, revalidate the
 values against the new schema, and review the 3.1 changes above. Do not use
 `--reuse-values`.
 
-| Chart 0.3.x | Chart 0.4.1 |
+| Chart 0.3.x | Chart 0.4.4 |
 |-------------|----------------------------|
 | `config.database.pass` for an external database | `config.database.password` or, preferably, `config.database.existingSecret` |
 | `config.database.name` / `user` for the bundled database | Keep their new defaults and configure `postgresql.auth.database` / `username` |
@@ -313,9 +338,9 @@ values against the new schema, and review the 3.1 changes above. Do not use
 Validate the migrated file before touching the cluster:
 
 ```bash
-candidate=/tmp/paperless-ngx-0.4.1.tgz
+candidate=/tmp/paperless-ngx-0.4.4.tgz
 helm pull paperless/paperless-ngx \
-  --version 0.4.1 \
+  --version 0.4.4 \
   --destination /tmp
 
 helm lint "$candidate" \
@@ -483,7 +508,7 @@ not validate those integrations.
 4. Upgrade with the reviewed values file and the exact validated chart package:
 
    ```bash
-   candidate=/tmp/paperless-ngx-0.4.1.tgz
+   candidate=/tmp/paperless-ngx-0.4.4.tgz
    test -f "$candidate"
    helm upgrade paperless-ngx "$candidate" \
      --namespace paperless-ngx \
@@ -523,7 +548,7 @@ not validate those integrations.
 Before ending maintenance, verify:
 
 - the Paperless pod is Ready and all probes are healthy;
-- `/api/status/` reports Paperless 3.3.4, PostgreSQL status `OK`, no unapplied
+- `/api/status/` reports Paperless 3.5.1, PostgreSQL status `OK`, no unapplied
   migrations, a healthy Redis/Valkey connection, and a healthy search index;
 - the bundled legacy rehearsal still reports PostgreSQL 17.6 and uses the
   original PVC; an externally managed database retains its reviewed version
@@ -552,7 +577,7 @@ HPA only in a separate reviewed Helm change.
 ## Recovery
 
 Do not run `helm rollback` against a database already changed by the new
-Paperless migrations, including a 3.1.3-to-3.3.4 upgrade.
+Paperless migrations, including the 3.3.4-to-3.5.1 upgrade.
 
 If acceptance fails:
 
@@ -564,8 +589,8 @@ If acceptance fails:
 5. Restore the original Secret, especially the exact `PAPERLESS_SECRET_KEY`.
 6. Reinstall the exact original chart and Paperless version with the saved
    pre-upgrade values: `0.3.23`/`2.20.15` for the v2 baseline,
-   `0.4.0-experimental.1`/`3.0.5` for the preview, or `0.4.0`/`3.1.3`
-   for the stable v3 baseline. Only use the matching
+   `0.4.0-experimental.1`/`3.0.5` for the preview, or the matching stable
+   pair (`0.4.0`/`3.1.3` or `0.4.3`/`3.3.4`). Only use the matching
    restored database and files, never the database migrated by the failed upgrade.
 7. Re-run document-count, authentication, search, and file-hash checks before
    reopening the service.

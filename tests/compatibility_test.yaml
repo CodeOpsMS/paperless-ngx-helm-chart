@@ -1,8 +1,18 @@
-suite: Paperless 3.3 configuration compatibility
+suite: Paperless 3 configuration compatibility
 templates:
   - templates/secrets.yaml
   - templates/deployment.yaml
 tests:
+  - it: passes the configured host aliases through as a comma-separated list
+    template: templates/secrets.yaml
+    set:
+      env.PAPERLESS_ALLOWED_HOSTS: "scan.example.com,paperless.internal"
+    asserts:
+      - equal:
+          path: data.PAPERLESS_ALLOWED_HOSTS
+          decodeBase64: true
+          value: "scan.example.com,paperless.internal"
+
   - it: renders optional Paperless 3.2 and 3.3 settings with their scalar types
     template: templates/secrets.yaml
     set:
