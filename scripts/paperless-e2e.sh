@@ -43,6 +43,7 @@ DOCUMENT_ID=
 MATCHED_DOCUMENT_ID=
 POST_UPGRADE_DOCUMENT_ID=
 TAG_ID=
+CHILD_TAG_ID=
 CORRESPONDENT_ID=
 DOCUMENT_TYPE_ID=
 CUSTOM_FIELD_ID=
@@ -466,7 +467,7 @@ start_port_forward() {
   start_kube_port_forward PORT_FORWARD_PID "$PORT_FORWARD_LOG" \
     -n "$NAMESPACE" service/"$service" "${LOCAL_PORT}:80"
   for attempt in $(seq 1 120); do
-    if curl --silent --output /dev/null --header 'Host: paperless.local' \
+    if curl --fail --silent --output /dev/null --header 'Host: paperless.local' \
       "http://127.0.0.1:${LOCAL_PORT}/"; then
       return 0
     fi
@@ -538,8 +539,9 @@ extract_upload_task_id() {
   ' <<<"$response"
 }
 
-wait_for_upload_task_success() {
+wait_for_task_success() {
   local task_id=$1
+  local task_type=$2
   local attempt
   local response
   local task
@@ -554,6 +556,9 @@ wait_for_upload_task_success() {
       task_status=$(jq -r '(.status // "") | ascii_upcase' <<<"$task")
       case "$task_status" in
         SUCCESS)
+          if [[ "$task_type" == bulk ]]; then
+            return 0
+          fi
           MATCHED_DOCUMENT_ID=$(jq -r '
             if ((.related_document_ids // []) | length) > 0 then
               .related_document_ids[0]
@@ -571,7 +576,7 @@ wait_for_upload_task_success() {
           fi
           ;;
         FAILURE|REVOKED)
-          echo "Paperless upload task ${task_id} ended with ${task_status}" >&2
+          echo "Paperless ${task_type} task ${task_id} ended with ${task_status}" >&2
           jq '{task_id,status,result,result_data}' <<<"$task" >&2
           return 1
           ;;
@@ -579,7 +584,7 @@ wait_for_upload_task_success() {
     fi
     sleep 2
   done
-  echo "Paperless upload task ${task_id} did not finish successfully" >&2
+  echo "Paperless ${task_type} task ${task_id} did not finish successfully" >&2
   return 1
 }
 
@@ -603,6 +608,12 @@ seed_data() {
   TAG_ID=$(api_request POST /api/tags/ \
     -H 'Content-Type: application/json' \
     --data '{"name":"E2E Upgrade Tag","color":"#1f78b4"}' | jq -r '.id')
+  if [[ "$MODE" == fresh || "$BASE_PAPERLESS_VERSION" == 3.3.4 ]]; then
+    CHILD_TAG_ID=$(api_request POST /api/tags/ \
+      -H 'Content-Type: application/json' \
+      --data "$(jq -nc --argjson parent "$TAG_ID" '{name:"E2E Child Tag",parent:$parent}')" \
+      | jq -er '.id | numbers')
+  fi
   CORRESPONDENT_ID=$(api_request POST /api/correspondents/ \
     -H 'Content-Type: application/json' \
     --data '{"name":"E2E Upgrade Correspondent"}' | jq -r '.id')
@@ -637,7 +648,7 @@ seed_data() {
     -F "custom_fields={\"${CUSTOM_FIELD_ID}\":\"E2E custom value\"}")
   upload_task_id=$(extract_upload_task_id "$upload_response")
 
-  wait_for_upload_task_success "$upload_task_id"
+  wait_for_task_success "$upload_task_id" upload
   DOCUMENT_ID=$MATCHED_DOCUMENT_ID
   api_request GET "/api/documents/${DOCUMENT_ID}/" \
     | jq -e --arg title "$UPGRADE_DOCUMENT_TITLE" '.title == $title' >/dev/null
@@ -666,6 +677,10 @@ verify_data() {
   local saved_view
 
   assert_named_object tags "E2E Upgrade Tag"
+  if [[ -n "$CHILD_TAG_ID" ]]; then
+    api_request GET "/api/tags/${CHILD_TAG_ID}/" \
+      | jq -e --argjson parent "$TAG_ID" '.name == "E2E Child Tag" and .parent == $parent' >/dev/null
+  fi
   assert_named_object correspondents "E2E Upgrade Correspondent"
   assert_named_object document_types "E2E Upgrade Type"
   assert_named_object custom_fields "E2E Upgrade Field"
@@ -780,7 +795,7 @@ consume_post_upgrade_document() {
     -F "title=${POST_UPGRADE_DOCUMENT_TITLE}")
   upload_task_id=$(extract_upload_task_id "$upload_response")
 
-  wait_for_upload_task_success "$upload_task_id"
+  wait_for_task_success "$upload_task_id" upload
   POST_UPGRADE_DOCUMENT_ID=$MATCHED_DOCUMENT_ID
   [[ "$POST_UPGRADE_DOCUMENT_ID" =~ ^[0-9]+$ ]]
 
@@ -1017,7 +1032,7 @@ install_upgrade_base() {
     | awk '/^appVersion:/ { gsub(/"/, "", $2); print $2 }')
   case "$BASE_PAPERLESS_VERSION" in
     2.20.15) API_ACCEPT=application/json ;;
-    3.0.5|3.1.3) API_ACCEPT='application/json; version=10' ;;
+    3.0.5|3.1.3|3.3.4) API_ACCEPT='application/json; version=10' ;;
     *)
       echo "Unsupported baseline appVersion: ${BASE_PAPERLESS_VERSION:-missing}" >&2
       return 1
@@ -1035,6 +1050,15 @@ install_upgrade_base() {
 verify_paperless3_runtime_configuration() {
   local pod
   local pod_ip
+  local status
+  curl --fail --silent --show-error --output /dev/null --header 'Host: localhost' \
+    "http://127.0.0.1:${LOCAL_PORT}/"
+  status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+    --header 'Host: unconfigured.invalid' "http://127.0.0.1:${LOCAL_PORT}/")
+  if [[ "$status" != 400 ]]; then
+    echo "Expected HTTP 400 for an unconfigured host, received ${status}" >&2
+    return 1
+  fi
   pod=$(app_pod)
   pod_ip=$(kube get pod -n "$NAMESPACE" "$pod" -o jsonpath='{.status.podIP}')
   # Use the Pod IP Host header as a Prometheus scrape does, not localhost.
@@ -1061,6 +1085,26 @@ print("Explicit search language de and Flower metrics with Pod-IP Host verified"
 # Shared helpers are repository-only and are not shipped in the chart package.
 # shellcheck source=scripts/monitoring-e2e.sh
 source "$SCRIPT_DIR/monitoring-e2e.sh"
+
+verify_thumbnail_and_bulk_edit() {
+  local document_id=$1
+  local payload
+  local task_id
+  api_request GET "/api/documents/${document_id}/thumb/" | python3 -c '
+import sys
+thumbnail = sys.stdin.buffer.read()
+if thumbnail[:4] != b"RIFF" or thumbnail[8:12] != b"WEBP":
+    sys.exit("Expected a WebP thumbnail for the newly ingested PDF")
+'
+  payload=$(jq -nc --argjson document "$document_id" --argjson tag "$TAG_ID" \
+    '{documents:[$document], method:"add_tag", parameters:{tag:$tag}}')
+  task_id=$(api_request POST /api/documents/bulk_edit/ -H 'Content-Type: application/json' --data "$payload" \
+    | jq -er 'select(.result == "OK") | .task_id | strings | select(length > 0)')
+  wait_for_task_success "$task_id" bulk
+  api_request GET "/api/documents/${document_id}/" \
+    | jq -e --argjson tag "$TAG_ID" '.tags | index($tag) != null' >/dev/null
+  echo "Verified the new PDF thumbnail and the completed Celery bulk edit"
+}
 
 consume_atomic_document() {
   local pod
@@ -1096,6 +1140,7 @@ consume_atomic_document() {
     if [[ "$document_id" =~ ^[0-9]+$ ]]; then
       api_request GET "/api/documents/${document_id}/download/?original=true" --output "$downloaded"
       [[ "$(sha256_file "$downloaded")" == "$fixture_hash" ]]
+      verify_thumbnail_and_bulk_edit "$document_id"
       echo "Atomic consume-folder ingestion and original SHA-256 verified"
       return 0
     fi

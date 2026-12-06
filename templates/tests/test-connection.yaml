@@ -36,6 +36,8 @@ spec:
       args:
         - --spider
         - --timeout=10
+        - --header
+        - "Host: localhost"
         - http://{{ include "paperless-ngx.fullname" . }}:{{ .Values.service.port }}{{ .Values.readinessProbe.path }}
       resources:
         {{- toYaml .Values.tests.resources | nindent 8 }}

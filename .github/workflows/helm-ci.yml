@@ -281,6 +281,10 @@ jobs:
             fi
           }
           expect_failure helm template invalid . --set config.database.pass=legacy
+          helm template ipv6 . --set-string 'config.url=http://[2001:db8::1]:8000' >/dev/null
+          expect_failure helm template invalid . --set-string config.url=paperless.example.com
+          expect_failure helm template invalid . --set-string 'config.url=https://*.example.com'
+          expect_failure helm template invalid . --set-string config.url=https://paperless.example.com/archive
           expect_failure helm template invalid . --set config.database.sslmode=require
           expect_failure helm template invalid . --set env.PAPERLESS_CONSUMER_POLLING=10
           expect_failure helm template invalid . --set env.PAPERLESS_CONSUMER_INOTIFY_DELAY=5
@@ -729,6 +733,14 @@ jobs:
             baseline_version: 0.4.0
             baseline_app: 3.1.3
             baseline_sha: 9302bab2f19d01eaa79531297919abd57d8f44880e04cab4b69ee76a29511e58
+          - name: Paperless 3.3.4 to current / Helm 4
+            base_helm: *helm4
+            upgrade_helm: *helm4
+            kubernetes: "1.36"
+            node_image: *kind136
+            baseline_version: 0.4.3
+            baseline_app: 3.3.4
+            baseline_sha: cded42a3fdb5a5a0d4826d56eb98b457964df684efa87ef6719e432dec62c82a
 
     steps:
       - name: Checkout

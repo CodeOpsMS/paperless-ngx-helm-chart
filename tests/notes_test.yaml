@@ -27,3 +27,5 @@ tests:
     asserts:
       - matchRegexRaw:
           pattern: 'port-forward'
+      - matchRegexRaw:
+          pattern: 'http://localhost:8080'

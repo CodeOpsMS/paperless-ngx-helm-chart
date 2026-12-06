@@ -12,8 +12,9 @@ and its cluster are disposable. No production cluster is contacted.
 ## Mandatory checks and immutable release binding
 
 1. Helm CI validates both Helm lines, seven installations on Kubernetes
-   1.34-1.36, five upgrade combinations, and a Cilium-backed monitoring test.
-   Every job consumes the immutable candidate archive from that CI run.
+   1.34-1.36, six upgrade combinations, and a Cilium-backed monitoring test.
+   The matrix includes a direct upgrade from chart `0.4.3` and Paperless
+   `3.3.4`. Every installation and upgrade uses the candidate archive from that run.
 2. Release branches, Paperless update PRs, main, scheduled and manually
    dispatched CI also exercise the reusable `cluster-acceptance.yml` workflow.
    It runs all three baseline upgrades with monitoring and enforced NetworkPolicy

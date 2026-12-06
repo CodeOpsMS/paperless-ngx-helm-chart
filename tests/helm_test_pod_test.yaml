@@ -33,6 +33,16 @@ tests:
       - hasDocuments:
           count: 0
 
+  - it: connects through the configured Service port and path with an accepted Host
+    set:
+      fullnameOverride: paperless
+      service.port: 8001
+      readinessProbe.path: /health/
+    asserts:
+      - equal:
+          path: spec.containers[0].args
+          value: ["--spider", "--timeout=10", "--header", "Host: localhost", "http://paperless:8001/health/"]
+
   - it: preserves the test suffix within the Kubernetes name limit
     set:
       fullnameOverride: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

@@ -42,6 +42,15 @@ require_text 'artifacthub.io/packages/helm/paperless/paperless-ngx' README.md
 require_text '| Repository name | `paperless` |' README.md
 require_text '| Display name | `Paperless-ngx` |' README.md
 
+chart_version=$(awk -F'"' '/^version:/ {print $2}' Chart.yaml)
+if [[ "$chart_version" != *-* ]]; then
+  require_text "Chart <code>${chart_version}</code> is the stable default" .github/pages/index.html
+  if [[ $(grep -Fxc -- "  --version ${chart_version}</code></pre>" .github/pages/index.html) != 2 ]]; then
+    echo "Both Pages installation commands must select stable chart ${chart_version}" >&2
+    exit 1
+  fi
+fi
+
 require_text 'name: CodeOpsMS' Chart.yaml
 require_text '| CodeOpsMS |' README.md
 require_text 'name: CodeOpsMS' artifacthub-repo.yml

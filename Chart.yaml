@@ -7,9 +7,9 @@ type: application
 kubeVersion: ">=1.34.0-0"
 icon: https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/assets/logo_leaf.svg
 home: https://github.com/CodeOpsMS/paperless-ngx-helm-chart
-version: "0.4.3"
+version: "0.4.4"
 # renovate: image=ghcr.io/paperless-ngx/paperless-ngx
-appVersion: "3.3.4"
+appVersion: "3.5.1"
 keywords:
   - paperless
   - paperless-ng
@@ -26,13 +26,15 @@ sources:
   - https://codeberg.org/wrenix/helm-charts/src/branch/main/paperless-ngx
 annotations:
   artifacthub.io/prerelease: "false"
-  artifacthub.io/containsSecurityUpdates: "false"
+  artifacthub.io/containsSecurityUpdates: "true"
   artifacthub.io/changes: |
-    - kind: added
-      description: Expose Paperless through an optional Gateway API HTTPRoute with forwarding and redirect rules
+    - kind: changed
+      description: Upgrade Paperless-ngx from 3.3.4 to 3.5.1, including upstream dependency security updates
+    - kind: fixed
+      description: Send an allowed HTTP Host in Kubernetes probes and the Helm Service test
   artifacthub.io/images: |
     - name: Paperless-ngx
-      image: ghcr.io/paperless-ngx/paperless-ngx@sha256:9bc6e8248891bcfa6f52fffe8b81e4ea8cae75790c3ec1b9906961a7ba55c969
+      image: ghcr.io/paperless-ngx/paperless-ngx@sha256:8508853b8a0f8394074260957d0be186c8c64f346973b24a7583de4580f306b9
     - name: PostgreSQL
       image: docker.io/bitnamilegacy/postgresql@sha256:926356130b77d5742d8ce605b258d35db9b62f2f8fd1601f9dbaef0c8a710a8d
     - name: Valkey

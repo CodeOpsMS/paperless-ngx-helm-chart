@@ -40,7 +40,7 @@ image:
   # -- image tag - Overrides the image tag whose default is the chart appVersion.
   tag: ""
   # -- Immutable multi-platform image digest. When set, it overrides the tag.
-  digest: "sha256:9bc6e8248891bcfa6f52fffe8b81e4ea8cae75790c3ec1b9906961a7ba55c969"
+  digest: "sha256:8508853b8a0f8394074260957d0be186c8c64f346973b24a7583de4580f306b9"
 
 
 serviceAccount:
@@ -101,8 +101,8 @@ config:
   # a scalar env value changes, or referenced Secret contents change. Never put
   # a credential or credential hash here.
   secretRevision: 0
-  # -- Public Paperless URL, including any non-default port. When empty, the chart
-  # uses the first ingress host or, for a route-only installation, httpRoute.scheme
+  # -- Public HTTP(S) origin with a concrete hostname and any non-default port. When empty, the chart
+  # uses the first concrete ingress host or, for a route-only installation, httpRoute.scheme
   # and the first concrete httpRoute hostname.
   url: ""
   # -- Additional Django applications.
@@ -154,11 +154,13 @@ config:
   oidcProviders: null
 
 env:
-  # -- correct ip-address by X-Forwarded-For (example value for env)
+  # -- Use the X-Forwarded-Host header supplied by the reverse proxy for host validation.
   PAPERLESS_USE_X_FORWARD_HOST: true
   # -- start service for monitor background jobs e.g. for prometheus (example value for env)
   # Use a YAML boolean. False disables the process and metrics ports together.
   PAPERLESS_ENABLE_FLOWER: true
+  # Additional hostnames accepted by Paperless, as a comma-separated string.
+  # PAPERLESS_ALLOWED_HOSTS: "scan.example.com,paperless.internal"
   # Optional Paperless 3.2/3.3 settings. Omit them to retain upstream defaults.
   # PAPERLESS_CLASSIFIER_MATCH_THRESHOLD: 0.3
   # PAPERLESS_MATCH_REGEX_TIMEOUT_SECONDS: 0.1
