@@ -7,11 +7,19 @@ tests:
       - hasDocuments:
           count: 0
 
+  - it: renders nothing when older release values omit httpRoute
+    set:
+      httpRoute: null
+    asserts:
+      - hasDocuments:
+          count: 0
+
   - it: routes the default prefix to the Paperless Service
     release:
       name: paperless
     set:
       httpRoute.enabled: true
+      httpRoute.scheme: http
     asserts:
       - isKind:
           of: HTTPRoute
@@ -42,6 +50,7 @@ tests:
       service.port: 8000
       httpRoute:
         enabled: true
+        scheme: https
         annotations:
           example.com/owner: docs
         labels:
@@ -83,9 +92,54 @@ tests:
           path: spec.rules[0].timeouts.request
           value: 300s
 
+  - it: omits the backend only from redirect rules
+    set:
+      httpRoute.enabled: true
+      httpRoute.scheme: https
+      httpRoute.rules:
+        - matches:
+            - path:
+                type: Exact
+                value: /old
+          filters:
+            - type: RequestRedirect
+              requestRedirect:
+                path:
+                  type: ReplaceFullPath
+                  replaceFullPath: /new
+                statusCode: 301
+        - matches:
+            - path:
+                type: PathPrefix
+                value: /
+    asserts:
+      - notExists:
+          path: spec.rules[0].backendRefs
+      - equal:
+          path: spec.rules[0].filters[0].requestRedirect.path.replaceFullPath
+          value: /new
+      - equal:
+          path: spec.rules[0].matches[0].path.value
+          value: /old
+      - equal:
+          path: spec.rules[1].backendRefs[0].port
+          value: 80
+
+  - it: rejects a chart-managed route label
+    set:
+      httpRoute.enabled: true
+      httpRoute.scheme: http
+      httpRoute.labels:
+        app.kubernetes.io/instance: other
+    asserts:
+      - failedTemplate:
+          errorPattern: 'app\.kubernetes\.io/instance'
+
   - it: rejects a route without parentRefs
     set:
       httpRoute.enabled: true
+      httpRoute.scheme: http
       httpRoute.parentRefs: []
     asserts:
-      - failedTemplate: {}
+      - failedTemplate:
+          errorPattern: parentRefs

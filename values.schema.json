@@ -501,7 +501,8 @@
       "properties": {
         "enabled": { "type": "boolean" },
         "annotations": { "$ref": "#/definitions/labels" },
-        "labels": { "$ref": "#/definitions/labels" },
+        "labels": { "$ref": "#/definitions/additionalLabels" },
+        "scheme": { "type": "string", "enum": ["", "http", "https"] },
         "parentRefs": {
           "type": "array",
           "minItems": 1,
@@ -515,7 +516,11 @@
         },
         "hostnames": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1 }
+          "items": {
+            "type": "string",
+            "maxLength": 253,
+            "pattern": "^(\\*\\.)?[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+          }
         },
         "rules": {
           "type": "array",

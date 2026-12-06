@@ -101,8 +101,9 @@ config:
   # a scalar env value changes, or referenced Secret contents change. Never put
   # a credential or credential hash here.
   secretRevision: 0
-  # -- Public Paperless URL. Empty derives the URL from the first ingress host,
-  # or from the first httpRoute hostname when only httpRoute is enabled.
+  # -- Public Paperless URL, including any non-default port. When empty, the chart
+  # uses the first ingress host or, for a route-only installation, httpRoute.scheme
+  # and the first concrete httpRoute hostname.
   url: ""
   # -- Additional Django applications.
   apps: ""
@@ -214,19 +215,22 @@ httpRoute:
   enabled: false
   # -- HTTPRoute annotations.
   annotations: {}
-  # -- Additional HTTPRoute labels.
+  # -- Additional HTTPRoute labels. Chart-managed label keys are reserved.
   labels: {}
   # -- Gateways the route attaches to.
   parentRefs:
     - name: gateway
       sectionName: http
       # namespace: default
-  # -- Hostnames matched by the route. When config.url is empty and ingress is
-  # disabled, the first hostname derives PAPERLESS_URL as https:// plus that hostname.
+  # -- Hostnames matched by the route. An empty list lets the Gateway listener select the host.
   hostnames:
     - chart-example.local
-  # -- Route rules. Each rule forwards to the Paperless Service; matches,
-  # filters and timeouts are passed through unchanged.
+  # -- Public URL scheme (http or https) for a route-only installation with a
+  # concrete hostname and no config.url. Use config.url for a non-default port,
+  # wildcard-only hostnames, or an empty host list.
+  scheme: ""
+  # -- Route rules with optional matches, filters and timeouts. RequestRedirect
+  # rules return a redirect. Other rules forward to the Paperless Service.
   rules:
     - matches:
         - path:

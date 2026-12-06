@@ -191,6 +191,32 @@ TLS. If broker authentication or TLS is required, set `valkey.internal=false`
 and provide the complete `redis://` or `rediss://` connection URL through
 `config.redis.existingSecret`.
 
+### Exposing Paperless through a Gateway
+
+Install the Gateway API v1 HTTPRoute CRD and select an existing Gateway listener
+that accepts routes from the Paperless namespace. The following values attach
+the route to an HTTPS listener in the `gateways` namespace.
+
+```yaml
+config:
+  url: https://paperless.example.com
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: shared
+      namespace: gateways
+      sectionName: https
+  hostnames:
+    - paperless.example.com
+```
+
+`config.url` sets both `PAPERLESS_URL` and the URL in the Helm notes. For a
+route-only install on a standard port, you can instead set `httpRoute.scheme`
+to `http` or `https` and supply a concrete hostname. The chart uses the first
+concrete hostname. Set `config.url` when the listener supplies the hostname,
+all route hostnames are wildcards, or the public URL includes a non-default port.
+Increment `config.secretRevision` when changing the public URL of a running installation.
+
 ## Artifact Hub and GitHub Pages
 
 GitHub Pages is active and serves the classic Helm repository. Artifact Hub
