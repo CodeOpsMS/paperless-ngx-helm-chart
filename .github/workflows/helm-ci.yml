@@ -281,6 +281,10 @@ jobs:
             fi
           }
           expect_failure helm template invalid . --set config.database.pass=legacy
+          helm template ipv6 . --set-string 'config.url=http://[2001:db8::1]:8000' >/dev/null
+          expect_failure helm template invalid . --set-string config.url=paperless.example.com
+          expect_failure helm template invalid . --set-string 'config.url=https://*.example.com'
+          expect_failure helm template invalid . --set-string config.url=https://paperless.example.com/archive
           expect_failure helm template invalid . --set config.database.sslmode=require
           expect_failure helm template invalid . --set env.PAPERLESS_CONSUMER_POLLING=10
           expect_failure helm template invalid . --set env.PAPERLESS_CONSUMER_INOTIFY_DELAY=5

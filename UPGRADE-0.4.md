@@ -66,8 +66,11 @@ Chart `0.4.4` pins the official Paperless 3.5.1 image index for linux/amd64
 and linux/arm64 at `sha256:8508853b8a0f8394074260957d0be186c8c64f346973b24a7583de4580f306b9`.
 The bundled PostgreSQL and Valkey versions are the same as in chart `0.4.3`.
 
-- Check the public HTTP(S) origin in `config.url`. Paperless now accepts its
-  host and `localhost` by default. List other names used by scanners, proxies
+- Set `config.url` to an HTTP(S) origin, such as `https://docs.example.com`,
+  or leave it empty to derive the origin from the chart values. Omit the
+  trailing slash and set any URL subpath in `env.PAPERLESS_FORCE_SCRIPT_NAME`.
+  Paperless now accepts the public hostname and `localhost` by default.
+  List other names used by scanners, proxies
   and in-cluster clients in `env.PAPERLESS_ALLOWED_HOSTS`, for example
   `"scan.example.com,paperless.internal"`. Specify a concrete public URL for
   wildcard-only routes or ingress. Use `localhost` for direct port-forwards.

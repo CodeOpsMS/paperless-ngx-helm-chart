@@ -327,7 +327,11 @@
       "additionalProperties": false,
       "properties": {
         "secretRevision": { "type": "integer", "minimum": 0 },
-        "url": { "type": "string" },
+        "url": {
+          "type": "string",
+          "description": "Empty or a public HTTP(S) origin with a hostname or IP address and an optional port.",
+          "pattern": "^$|^https?://([A-Za-z0-9][A-Za-z0-9.-]*|\\[[0-9A-Fa-f:.]+\\])(:[0-9]+)?$"
+        },
         "apps": { "type": "string" },
         "secretKey": {
           "type": "object",
