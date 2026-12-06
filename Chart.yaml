@@ -7,7 +7,7 @@ type: application
 kubeVersion: ">=1.34.0-0"
 icon: https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/assets/logo_leaf.svg
 home: https://github.com/CodeOpsMS/paperless-ngx-helm-chart
-version: "0.4.2"
+version: "0.4.3"
 # renovate: image=ghcr.io/paperless-ngx/paperless-ngx
 appVersion: "3.3.4"
 keywords:
@@ -28,8 +28,8 @@ annotations:
   artifacthub.io/prerelease: "false"
   artifacthub.io/containsSecurityUpdates: "false"
   artifacthub.io/changes: |
-    - kind: fixed
-      description: Refresh the immutable BusyBox 1.38.0 multi-platform digest used by Helm and monitoring tests after upstream republishing
+    - kind: added
+      description: Expose Paperless through an optional Gateway API HTTPRoute with forwarding and redirect rules
   artifacthub.io/images: |
     - name: Paperless-ngx
       image: ghcr.io/paperless-ngx/paperless-ngx@sha256:9bc6e8248891bcfa6f52fffe8b81e4ea8cae75790c3ec1b9906961a7ba55c969

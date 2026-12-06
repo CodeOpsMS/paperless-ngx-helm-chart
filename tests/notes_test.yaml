@@ -1,0 +1,29 @@
+suite: Paperless access notes
+templates:
+  - templates/NOTES.txt
+tests:
+  - it: shows the explicit public URL including scheme and port
+    set:
+      config.url: http://paperless.example.com:8080
+      httpRoute.enabled: true
+      httpRoute.scheme: https
+      httpRoute.hostnames: ["*.example.com"]
+    asserts:
+      - matchRegexRaw:
+          pattern: 'Open http://paperless\.example\.com:8080 to access Paperless\.'
+
+  - it: shows the derived URL of an HTTP listener
+    set:
+      httpRoute.enabled: true
+      httpRoute.scheme: http
+      httpRoute.hostnames: [paperless.example.com]
+    asserts:
+      - matchRegexRaw:
+          pattern: 'Open http://paperless\.example\.com to access Paperless\.'
+
+  - it: still shows port forwarding for older releases without httpRoute
+    set:
+      httpRoute: null
+    asserts:
+      - matchRegexRaw:
+          pattern: 'port-forward'

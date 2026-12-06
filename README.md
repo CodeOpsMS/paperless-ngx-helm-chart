@@ -14,7 +14,7 @@ description: "A community Helm chart for deploying Paperless-ngx on Kubernetes."
 > It is not an official Paperless-ngx chart and does not receive official
 > support from the Paperless-ngx project.
 
-> **Stable Paperless 3 release:** Chart `0.4.2` deploys
+> **Stable Paperless 3 release:** Chart `0.4.3` deploys
 > Paperless-ngx 3.3.4 and replaces `0.3.23` as the stable default.
 > Existing Paperless 2 installations must follow [UPGRADE-0.4.md](UPGRADE-0.4.md)
 > before upgrading. Pin `--version 0.3.23` until that migration is prepared.
@@ -57,7 +57,7 @@ The separate 3.0.5 OCR failure on this hardware is fixed in the 3.1 line; test
 the actual hardware before relying on this configuration. See
 [UPGRADE-0.4.md](UPGRADE-0.4.md) for details.
 
-The tested dependency versions for chart 0.4.2 are:
+The tested dependency versions for chart 0.4.3 are:
 
 | Component | Chart | Application |
 |-----------|-------|-------------|
@@ -84,7 +84,7 @@ only `postgresql.image.repository` to migrate a database.
 helm repo add paperless https://codeopsms.github.io/paperless-ngx-helm-chart/
 helm repo update
 helm install paperless-ngx paperless/paperless-ngx \
-  --version 0.4.2 \
+  --version 0.4.3 \
   --namespace paperless-ngx \
   --create-namespace
 ```
@@ -99,7 +99,7 @@ guide, backups, and full application shutdown have been addressed.
 ```bash
 helm install paperless-ngx \
   oci://ghcr.io/codeopsms/helm-charts/paperless-ngx \
-  --version 0.4.2 \
+  --version 0.4.3 \
   --namespace paperless-ngx \
   --create-namespace
 ```
@@ -111,7 +111,7 @@ Historical chart versions remain addressable by explicit version:
 | `0.3.23` | `2.20.15` | Last Paperless 2 release |
 | `0.4.0-experimental.1` | `3.0.5` | Historical Paperless 3 preview |
 | `0.4.0` | `3.1.3` | Previous stable Paperless 3 release |
-| `0.4.2` | `3.3.4` | Current stable Paperless 3 release |
+| `0.4.3` | `3.3.4` | Current stable Paperless 3 release |
 
 Chart 0.3.23 remains available for existing Paperless 2 installations, but it
 is a historical release and does not receive Paperless 3 fixes or current
@@ -129,7 +129,7 @@ helm install paperless-v2 \
 
 helm install paperless-v3 \
   oci://ghcr.io/codeopsms/helm-charts/paperless-ngx \
-  --version 0.4.2 \
+  --version 0.4.3 \
   --namespace paperless-v3 \
   --create-namespace
 ```
@@ -178,6 +178,32 @@ TLS. If broker authentication or TLS is required, set `valkey.internal=false`
 and provide the complete `redis://` or `rediss://` connection URL through
 `config.redis.existingSecret`.
 
+### Exposing Paperless through a Gateway
+
+Install the Gateway API v1 HTTPRoute CRD and select an existing Gateway listener
+that accepts routes from the Paperless namespace. The following values attach
+the route to an HTTPS listener in the `gateways` namespace.
+
+```yaml
+config:
+  url: https://paperless.example.com
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: shared
+      namespace: gateways
+      sectionName: https
+  hostnames:
+    - paperless.example.com
+```
+
+`config.url` sets both `PAPERLESS_URL` and the URL in the Helm notes. For a
+route-only install on a standard port, you can instead set `httpRoute.scheme`
+to `http` or `https` and supply a concrete hostname. The chart uses the first
+concrete hostname. Set `config.url` when the listener supplies the hostname,
+all route hostnames are wildcards, or the public URL includes a non-default port.
+Increment `config.secretRevision` when changing the public URL of a running installation.
+
 ## Artifact Hub and GitHub Pages
 
 GitHub Pages is active and serves the classic Helm repository. Artifact Hub
@@ -196,7 +222,7 @@ changed after registration.
 
 ### From chart 0.3.x and Paperless 2
 
-Chart 0.4.2 is a breaking upgrade from Paperless-ngx 2.20.15 to 3.3.4. Do not
+Chart 0.4.3 is a breaking upgrade from Paperless-ngx 2.20.15 to 3.3.4. Do not
 upgrade from an older Paperless release, do not use `--reuse-values`, and do not
 rely on `helm rollback` after the database migration has run.
 
@@ -206,13 +232,13 @@ procedure, controlled application shutdown, validation, and recovery steps.
 
 PostgreSQL remains at 17.6, while Valkey is updated within major version 9 from
 9.0.2 to 9.0.5. No database-engine or broker major migration is performed by
-chart 0.4.2.
+chart 0.4.3.
 
 ### Upgrading an existing Paperless 3 installation
 
 Chart `0.4.0` with Paperless `3.1.3`, and the earlier
 `0.4.0-experimental.1` preview with Paperless `3.0.5`, can upgrade directly to
-`0.4.2` with Paperless `3.3.4`.
+`0.4.3` with Paperless `3.3.4`.
 Its existing v3 database does not need the v2 migration prerequisite or another
 Whoosh/checksum conversion. Back up and rehearse recovery, drain tasks, stop
 the application completely, and apply the reviewed values to the same database,
@@ -370,7 +396,7 @@ Paperless-ngx itself is a separate GPL-3.0 project.
 | config.secretKey.existingSecret.key | string | `"PAPERLESS_SECRET_KEY"` | Key in the existing Secret. |
 | config.secretKey.existingSecret.name | string | `""` | Existing Secret containing PAPERLESS_SECRET_KEY. Empty uses a generated, upgrade-stable key. |
 | config.secretRevision | int | `0` | Non-sensitive rollout revision for Secret-backed Paperless settings. Increment this when another config value changes the chart-managed Secret, a scalar env value changes, or referenced Secret contents change. Never put a credential or credential hash here. |
-| config.url | string | `""` | Public Paperless URL. Empty derives the URL from the first ingress host. |
+| config.url | string | `""` | Public Paperless URL, including any non-default port. When empty, the chart uses the first ingress host or, for a route-only installation, httpRoute.scheme and the first concrete httpRoute hostname. |
 | deploymentLabels | object | `{}` | This is for setting Kubernetes Labels to a Deployment. For more information checkout: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/ |
 | env.PAPERLESS_ENABLE_FLOWER | bool | `true` | start service for monitor background jobs e.g. for prometheus (example value for env) Use a YAML boolean. False disables the process and metrics ports together. |
 | env.PAPERLESS_USE_X_FORWARD_HOST | bool | `true` | correct ip-address by X-Forwarded-For (example value for env) |
@@ -386,6 +412,13 @@ Paperless-ngx itself is a separate GPL-3.0 project.
 | grafana.dashboards.annotations | object | `{}` |  |
 | grafana.dashboards.enabled | bool | `false` |  |
 | grafana.dashboards.labels.grafana_dashboard | string | `"1"` |  |
+| httpRoute.annotations | object | `{}` | HTTPRoute annotations. |
+| httpRoute.enabled | bool | `false` | Render an HTTPRoute for the Paperless Service. |
+| httpRoute.hostnames | list | `["chart-example.local"]` | Hostnames matched by the route. An empty list lets the Gateway listener select the host. |
+| httpRoute.labels | object | `{}` | Additional HTTPRoute labels. Chart-managed label keys are reserved. |
+| httpRoute.parentRefs | list | `[{"name":"gateway","sectionName":"http"}]` | Gateways the route attaches to. |
+| httpRoute.rules | list | `[{"matches":[{"path":{"type":"PathPrefix","value":"/"}}]}]` | Route rules with optional matches, filters and timeouts. RequestRedirect rules return a redirect. Other rules forward to the Paperless Service. |
+| httpRoute.scheme | string | `""` | Public URL scheme (http or https) for a route-only installation with a concrete hostname and no config.url. Use config.url for a non-default port, wildcard-only hostnames, or an empty host list. |
 | image.digest | string | `"sha256:9bc6e8248891bcfa6f52fffe8b81e4ea8cae75790c3ec1b9906961a7ba55c969"` | Immutable multi-platform image digest. When set, it overrides the tag. |
 | image.pullPolicy | string | `"IfNotPresent"` | This sets the pull policy for images. (could be overwritten by global.image.pullPolicy) |
 | image.registry | string | `"ghcr.io"` | image registry (could be overwritten by global.image.registry) |

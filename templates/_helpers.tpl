@@ -46,6 +46,28 @@ If release name contains chart name it will be used as a full name.
 {{- end }}
 {{- end }}
 
+{{/* Resolve the public Paperless URL for the application and Helm notes. */}}
+{{- define "paperless-ngx.publicURL" -}}
+{{- $route := .Values.httpRoute | default dict -}}
+{{- if .Values.config.url -}}
+{{- .Values.config.url -}}
+{{- else if and $route.enabled (not .Values.ingress.enabled) -}}
+{{- $host := "" -}}
+{{- range $route.hostnames -}}
+  {{- if not (hasPrefix "*." .) -}}
+    {{- $host = . -}}
+    {{- break -}}
+  {{- end -}}
+{{- end -}}
+{{- if not (and $route.scheme $host) -}}
+  {{- fail "set config.url or provide httpRoute.scheme and a concrete httpRoute hostname when ingress is disabled" -}}
+{{- end -}}
+{{- printf "%s://%s" $route.scheme $host -}}
+{{- else -}}
+{{- printf "%s://%s" (ternary "https" "http" (not (empty .Values.ingress.tls))) (first .Values.ingress.hosts).host -}}
+{{- end -}}
+{{- end -}}
+
 {{/* Build the PostgreSQL chart fullname before the primary service suffix. */}}
 {{- define "paperless-ngx.postgresqlBaseFullname" -}}
 {{- $globalOverride := dig "global" "postgresql" "fullnameOverride" "" .Values.postgresql -}}

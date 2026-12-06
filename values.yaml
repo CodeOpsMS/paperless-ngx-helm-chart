@@ -101,7 +101,9 @@ config:
   # a scalar env value changes, or referenced Secret contents change. Never put
   # a credential or credential hash here.
   secretRevision: 0
-  # -- Public Paperless URL. Empty derives the URL from the first ingress host.
+  # -- Public Paperless URL, including any non-default port. When empty, the chart
+  # uses the first ingress host or, for a route-only installation, httpRoute.scheme
+  # and the first concrete httpRoute hostname.
   url: ""
   # -- Additional Django applications.
   apps: ""
@@ -205,6 +207,35 @@ ingress:
   #  - secretName: chart-example-tls
   #    hosts:
   #      - chart-example.local
+
+# Gateway API HTTPRoute, see https://gateway-api.sigs.k8s.io/api-types/httproute/
+# Requires the Gateway API CRDs and an existing Gateway.
+httpRoute:
+  # -- Render an HTTPRoute for the Paperless Service.
+  enabled: false
+  # -- HTTPRoute annotations.
+  annotations: {}
+  # -- Additional HTTPRoute labels. Chart-managed label keys are reserved.
+  labels: {}
+  # -- Gateways the route attaches to.
+  parentRefs:
+    - name: gateway
+      sectionName: http
+      # namespace: default
+  # -- Hostnames matched by the route. An empty list lets the Gateway listener select the host.
+  hostnames:
+    - chart-example.local
+  # -- Public URL scheme (http or https) for a route-only installation with a
+  # concrete hostname and no config.url. Use config.url for a non-default port,
+  # wildcard-only hostnames, or an empty host list.
+  scheme: ""
+  # -- Route rules with optional matches, filters and timeouts. RequestRedirect
+  # rules return a redirect. Other rules forward to the Paperless Service.
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
 
 # -- Container resources. HPA utilization metrics require requests.cpu for CPU
 # (including Kubernetes' default CPU metric) and requests.memory for memory.
