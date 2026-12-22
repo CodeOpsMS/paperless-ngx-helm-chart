@@ -1,6 +1,6 @@
-# Upgrade to chart 0.4.4 and Paperless-ngx 3.5.1
+# Upgrade to chart 0.4.5 and Paperless-ngx 3.5.1
 
-Chart `0.4.4` deploys Paperless-ngx 3.5.1. Supported starting points include
+Chart `0.4.5` deploys Paperless-ngx 3.5.1. Supported starting points include
 the Paperless 2 baseline, the Paperless 3 preview, and stable charts
 `0.4.0` and `0.4.3`.
 Pin `--version 0.3.23` until the migration from Paperless 2 is prepared;
@@ -62,7 +62,7 @@ migrations for saved-view icons, workflow actions, and remote OCR settings.
 
 ## Upgrading from Paperless 3.3.4
 
-Chart `0.4.4` pins the official Paperless 3.5.1 image index for linux/amd64
+Chart `0.4.5` pins the official Paperless 3.5.1 image index for linux/amd64
 and linux/arm64 at `sha256:8508853b8a0f8394074260957d0be186c8c64f346973b24a7583de4580f306b9`.
 The bundled PostgreSQL and Valkey versions are the same as in chart `0.4.3`.
 
@@ -298,7 +298,7 @@ its default database. Before shutting down Paperless 2, run its documented
 `decrypt_documents` management command if document or thumbnail encryption was
 ever enabled, and verify that no encrypted files remain.
 
-The `0.4.4` values schema rejects chart-managed settings and
+The `0.4.5` values schema rejects chart-managed settings and
 removed Paperless 2 variables when they are supplied through `env`.
 `env.PAPERLESS_ENABLE_FLOWER` must be a YAML boolean. `false` is rendered as
 an empty environment value so the image actually disables Flower; a quoted
@@ -307,13 +307,13 @@ an empty environment value so the image actually disables Flower; a quoted
 
 ## Values migration
 
-Create a reviewed values file from the `0.4.4` defaults. For
+Create a reviewed values file from the `0.4.5` defaults. For
 chart `0.3.23`, apply the mappings below. For the Paperless 3 baselines, retain the
 already migrated Secret references and storage configuration, revalidate the
 values against the new schema, and review the 3.1 changes above. Do not use
 `--reuse-values`.
 
-| Chart 0.3.x | Chart 0.4.4 |
+| Chart 0.3.x | Chart 0.4.5 |
 |-------------|----------------------------|
 | `config.database.pass` for an external database | `config.database.password` or, preferably, `config.database.existingSecret` |
 | `config.database.name` / `user` for the bundled database | Keep their new defaults and configure `postgresql.auth.database` / `username` |
@@ -341,9 +341,9 @@ values against the new schema, and review the 3.1 changes above. Do not use
 Validate the migrated file before touching the cluster:
 
 ```bash
-candidate=/tmp/paperless-ngx-0.4.4.tgz
+candidate=/tmp/paperless-ngx-0.4.5.tgz
 helm pull paperless/paperless-ngx \
-  --version 0.4.4 \
+  --version 0.4.5 \
   --destination /tmp
 
 helm lint "$candidate" \
@@ -511,7 +511,7 @@ not validate those integrations.
 4. Upgrade with the reviewed values file and the exact validated chart package:
 
    ```bash
-   candidate=/tmp/paperless-ngx-0.4.4.tgz
+   candidate=/tmp/paperless-ngx-0.4.5.tgz
    test -f "$candidate"
    helm upgrade paperless-ngx "$candidate" \
      --namespace paperless-ngx \
