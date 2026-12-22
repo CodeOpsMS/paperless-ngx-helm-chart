@@ -49,9 +49,9 @@ Identify the successful Helm CI run for the upgrade PR and download its
 candidate without rebuilding it locally:
 
 ```bash
-gh run list --workflow helm-ci.yml --branch chore/update-paperless-ngx-3.5.1
+gh run list --workflow helm-ci.yml --branch fix/helm-ci
 gh run download <run-id> --name paperless-ngx-candidate-<run-id>-<run-attempt> \
-  --dir /tmp/paperless-ngx-0.4.4-candidate
+  --dir /tmp/paperless-ngx-0.4.5-candidate
 ```
 
 Record the SHA-256 hash of the downloaded package in the PR acceptance comment.
@@ -207,7 +207,7 @@ NAMESPACE=paperless-v2-to-v351-e2e \
 RELEASE=paperless-v3-e2e \
 CLEANUP_NAMESPACE=false \
 scripts/paperless-e2e.sh upgrade \
-  /tmp/paperless-ngx-0.4.4-candidate/paperless-ngx-0.4.4.tgz
+  /tmp/paperless-ngx-0.4.5-candidate/paperless-ngx-0.4.5.tgz
 ```
 
 Repeat for the existing Paperless 3 preview in a different namespace. The
@@ -225,7 +225,7 @@ NAMESPACE=paperless-v305-to-v351-e2e \
 RELEASE=paperless-v3-e2e \
 CLEANUP_NAMESPACE=false \
 scripts/paperless-e2e.sh upgrade \
-  /tmp/paperless-ngx-0.4.4-candidate/paperless-ngx-0.4.4.tgz
+  /tmp/paperless-ngx-0.4.5-candidate/paperless-ngx-0.4.5.tgz
 ```
 
 Omit `BASE_CHART_PACKAGE` to download the selected `BASE_CHART_VERSION` from
