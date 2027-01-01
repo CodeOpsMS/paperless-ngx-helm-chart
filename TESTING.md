@@ -43,13 +43,56 @@ retaining the exact tested bytes.
 Run the same commands with both supported Helm lines. In CI this check is part
 of each Helm 3.21.x and Helm 4.2.x static job.
 
+## Refresh BusyBox for Helm and monitoring tests
+
+From the current stable chart, or a branch that changed only
+`tests.image.tag`, choose a reviewed BusyBox x.y.z tag. The same tag is valid
+when Docker Hub republishes the image. No registry pin is accepted without a
+multi-platform index digest and Linux amd64/arm64 entries.
+
+```bash
+# Example: refresh the existing 1.38.0 tag if its index changed.
+scripts/update-tool-image.py busybox 1.38.0
+# Add --security-update only after reviewing upstream security information.
+# Inspect the patch; the helper does not commit, push or release.
+git diff --check
+git diff
+python3 scripts/test-update-tool-image.py
+python3 .github/scripts/test-release-gate.py
+helm dependency build .
+scripts/verify-chart-dependencies.sh
+scripts/verify-image-digests.sh
+helm lint --strict .
+helm unittest --strict .
+scripts/generate-readme.sh
+# Confirm another generation makes no additional README changes.
+bash .github/scripts/check-repository-metadata.sh .
+```
+
+The helper uses Python 3, curl, and the existing checksum-pinned helm-docs
+generator. It plans changes and generates the reference README before writing
+them; it refuses conflicting pins, unexpected metadata, stale target upgrade
+examples and prereleases. A coherent, already-current pin does not bump the
+chart. Run only one reviewed update per patch release; start from a released
+stable version and do not combine this helper with an app/dependency version
+bump. Review Artifact Hub release notes and the security classification.
+Paperless, PostgreSQL, Valkey, Chart.lock and migration baselines are outside
+its scope. The monitoring E2E obtains the pinned image by rendering the
+connectivity hook from the exact candidate package.
+
+CI verifies named Artifact Hub entries against rendered pinned references,
+then checks all four registry digests even if metadata disagrees. The Helm 4
+static leg must pass the tool-image regression step and the registry check
+before release acceptance. Never bypass the immutable candidate and cluster
+acceptance checks.
+
 ## Download the candidate
 
 Identify the successful Helm CI run for the upgrade PR and download its
 candidate without rebuilding it locally:
 
 ```bash
-gh run list --workflow helm-ci.yml --branch fix/helm-ci
+gh run list --workflow helm-ci.yml --branch <update-branch>
 gh run download <run-id> --name paperless-ngx-candidate-<run-id>-<run-attempt> \
   --dir /tmp/paperless-ngx-0.4.5-candidate
 ```

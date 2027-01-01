@@ -94,6 +94,38 @@ assert_reference "$tagged_images" "docker.io/valkey/valkey:${valkey_tag}" "Valke
 assert_reference "$pinned_images" "busybox:${test_tag}@${test_digest}" "Helm test"
 assert_reference "$tagged_images" "busybox:${test_tag}" "Helm test"
 
+# Artifact Hub uses pinned references (not the unpinned tag list used by
+# Typemill). Compare by name, including the canonical Docker Hub prefix.
+# A metadata error must not suppress a registry digest diagnostic.
+status=0
+expected_images=$(printf '%s\n' \
+  "Paperless-ngx|ghcr.io/paperless-ngx/paperless-ngx@${paperless_digest}" \
+  "PostgreSQL|docker.io/bitnamilegacy/postgresql@${postgres_digest}" \
+  "Valkey|docker.io/valkey/valkey:${valkey_tag}@${valkey_digest}" \
+  "Helm test|docker.io/library/busybox:${test_tag}@${test_digest}" | sort)
+if declared_images=$(awk '
+  /^  artifacthub[.]io\/images: [|]$/ { blocks++; active=1; next }
+  active && /^    - name: / {
+    if (name != "") exit 1
+    name=substr($0, 13); next
+  }
+  active && /^      image: / {
+    if (name == "") exit 1
+    print name "|" substr($0, 14); name=""; next
+  }
+  active && /^    / { exit 1 }
+  active { if (name != "") exit 1; active=0 }
+  END { if (blocks != 1 || name != "") exit 1 }
+' "$ROOT_DIR/Chart.yaml" | sort); then
+  if ! diff -u <(echo "$expected_images") <(echo "$declared_images"); then
+    echo "Artifact Hub image metadata differs from rendered pinned images" >&2
+    status=1
+  fi
+else
+  echo "Invalid Artifact Hub image metadata" >&2
+  status=1
+fi
+
 resolve_ghcr_digest() {
   local repository=$1
   local tag=$2
@@ -103,16 +135,16 @@ resolve_ghcr_digest() {
 
   token=$(curl --fail --silent --show-error --location --retry 3 \
     "https://ghcr.io/token?scope=repository%3A${repository//\//%2F}%3Apull&service=ghcr.io" \
-    | jq -r '.token // empty')
-  [[ -n "$token" ]]
+    | jq -r '.token // empty') || return 1
+  [[ -n "$token" ]] || return 1
 
-  headers=$(mktemp)
+  headers=$(mktemp) || return 1
   curl --fail --silent --show-error --head --location --retry 3 \
     -H "Authorization: Bearer ${token}" \
     -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
     --output /dev/null \
     --dump-header "$headers" \
-    "https://ghcr.io/v2/${repository}/manifests/${tag}"
+    "https://ghcr.io/v2/${repository}/manifests/${tag}" || { rm -f "$headers"; return 1; }
   digest=$(awk -F': ' 'tolower($1) == "docker-content-digest" { gsub("\\r", "", $2); print $2; exit }' "$headers")
   rm -f "$headers"
   printf '%s\n' "$digest"
@@ -132,18 +164,31 @@ verify_digest() {
   local actual=$3
   if ! [[ "$actual" =~ ^sha256:[0-9a-f]{64}$ ]]; then
     echo "${name}: registry returned an invalid digest: ${actual:-missing}" >&2
-    exit 1
+    return 1
   fi
   if [[ "$actual" != "$expected" ]]; then
     echo "${name}: digest mismatch" >&2
     echo "  configured: ${expected}" >&2
     echo "  registry:   ${actual}" >&2
-    exit 1
+    return 1
   fi
   echo "${name}: verified ${expected}"
 }
 
-verify_digest "Paperless-ngx ${paperless_tag}" "$paperless_digest" "$(resolve_ghcr_digest paperless-ngx/paperless-ngx "$paperless_tag")"
-verify_digest "PostgreSQL ${postgres_tag}" "$postgres_digest" "$(resolve_dockerhub_digest bitnamilegacy/postgresql "$postgres_tag")"
-verify_digest "Valkey ${valkey_tag}" "$valkey_digest" "$(resolve_dockerhub_digest valkey/valkey "$valkey_tag")"
-verify_digest "BusyBox ${test_tag}" "$test_digest" "$(resolve_dockerhub_digest library/busybox "$test_tag")"
+check_registry() {
+  local name=$1 expected=$2 actual
+  shift 2
+  if actual=$("$@"); then
+    verify_digest "$name" "$expected" "$actual" || status=1
+  else
+    echo "${name}: registry digest lookup failed" >&2
+    status=1
+  fi
+}
+
+check_registry "Paperless-ngx ${paperless_tag}" "$paperless_digest" resolve_ghcr_digest paperless-ngx/paperless-ngx "$paperless_tag"
+check_registry "PostgreSQL ${postgres_tag}" "$postgres_digest" resolve_dockerhub_digest bitnamilegacy/postgresql "$postgres_tag"
+check_registry "Valkey ${valkey_tag}" "$valkey_digest" resolve_dockerhub_digest valkey/valkey "$valkey_tag"
+# Share the stricter BusyBox index/platform validation with the updater.
+check_registry "BusyBox ${test_tag}" "$test_digest" python3 "$ROOT_DIR/scripts/update-tool-image.py" busybox "$test_tag" --resolve-only
+exit "$status"

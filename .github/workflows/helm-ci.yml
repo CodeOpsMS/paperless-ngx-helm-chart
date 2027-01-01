@@ -105,9 +105,16 @@ jobs:
         run: helm repo add valkey https://valkey.io/valkey-helm/
 
       - name: Build dependencies
+        id: dependencies
         run: |
           helm dependency build .
           scripts/verify-chart-dependencies.sh
+
+      - name: Test tool image update safety
+        if: startsWith(matrix.helm-version, 'v4.')
+        env:
+          TOOL_IMAGE_REAL_DOCS: "1"
+        run: python3 scripts/test-update-tool-image.py
 
       - name: Run chart-testing lint
         run: ct lint --charts .
@@ -394,8 +401,9 @@ jobs:
             --set-string config.database.host=postgres.example.invalid \
             --set-string config.database.existingSecret.name=database-secret
 
+      # Diagnose stale pins and metadata even after chart lint/unit test failures.
       - name: Verify image digests against registries
-        if: startsWith(matrix.helm-version, 'v4.')
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && startsWith(matrix.helm-version, 'v4.') }}
         run: scripts/verify-image-digests.sh
 
   candidate:
