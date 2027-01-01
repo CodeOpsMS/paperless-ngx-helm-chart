@@ -77,9 +77,16 @@ class GateTests(unittest.TestCase):
         jobs = []
         for prefix, count, step in gate.REQUIRED_JOBS:
             for index in range(count):
-                jobs.append(dict(name=f"{prefix}{index}", run_id=123, head_sha=self.sha,
-                                 status="completed", conclusion="success",
-                                 steps=[dict(name=step, status="completed", conclusion="success")]))
+                name = f"{prefix}{index}"
+                steps = [dict(name=step, status="completed", conclusion="success")]
+                if prefix == "Static / Helm ":
+                    name = f"{prefix}v{index + 3}.0.0"
+                    if index == 1:
+                        steps.extend(dict(name=step_name, status="completed", conclusion="success")
+                                     for step_name in ("Test tool image update safety",
+                                                       "Verify image digests against registries"))
+                jobs.append(dict(name=name, run_id=123, head_sha=self.sha,
+                                 status="completed", conclusion="success", steps=steps))
         return [{"jobs": jobs[:5]}, {"jobs": jobs[5:]}]
 
     def test_complete_paginated_ci_jobs(self):
@@ -117,6 +124,24 @@ class GateTests(unittest.TestCase):
                 pages[0]["jobs"][0]["steps"] = state
                 with self.assertRaises(ValueError):
                     gate.verify_jobs(pages, self.sha, 123)
+
+    def test_helm4_tool_checks_are_required(self):
+        for name in ("Test tool image update safety", "Verify image digests against registries"):
+            for failure in ("missing", "duplicate", "skipped", "failure", "in_progress"):
+                with self.subTest(name=name, failure=failure):
+                    pages = self.job_pages()
+                    job = pages[0]["jobs"][1]
+                    step = next(step for step in job["steps"] if step["name"] == name)
+                    if failure == "missing":
+                        job["steps"].remove(step)
+                    elif failure == "duplicate":
+                        job["steps"].append(copy.deepcopy(step))
+                    elif failure == "in_progress":
+                        step["status"] = failure
+                    else:
+                        step["conclusion"] = failure
+                    with self.assertRaises(ValueError):
+                        gate.verify_jobs(pages, self.sha, 123)
 
     def test_cli_requires_job_evidence(self):
         with tempfile.TemporaryDirectory() as directory:

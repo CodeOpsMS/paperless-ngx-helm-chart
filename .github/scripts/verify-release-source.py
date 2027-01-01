@@ -37,6 +37,18 @@ def verify_jobs(pages, source_sha, run_id):
                 raise ValueError(f"Required CI test did not succeed: {step_name}")
 
 
+    # Registry and updater regression checks run only in the Helm 4 static leg.
+    # Require explicit successful step evidence, not merely a green job.
+    static4 = [job for job in jobs if job.get("name", "").startswith("Static / Helm v4.")]
+    if len(static4) != 1:
+        raise ValueError("Expected exactly one Helm 4 static CI job")
+    for step_name in ("Test tool image update safety", "Verify image digests against registries"):
+        steps = [step for step in static4[0].get("steps", []) if step.get("name") == step_name]
+        if (len(steps) != 1 or steps[0].get("status") != "completed"
+                or steps[0].get("conclusion") != "success"):
+            raise ValueError(f"Required CI test did not succeed: {step_name}")
+
+
 def verify(run, repository, source_sha, run_id, attempt):
     if not re.fullmatch(r"[0-9a-f]{40}", source_sha):
         raise ValueError("Invalid source commit")

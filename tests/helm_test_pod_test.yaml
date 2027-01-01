@@ -26,6 +26,14 @@ tests:
           path: spec.containers[0].securityContext.capabilities.drop
           content: ALL
 
+  - it: uses the default BusyBox tag when the digest is explicitly cleared
+    set:
+      tests.image.digest: ""
+    asserts:
+      - equal:
+          path: spec.containers[0].image
+          value: busybox:1.38.0
+
   - it: can disable the test hook
     set:
       tests.enabled: false

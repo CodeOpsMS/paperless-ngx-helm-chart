@@ -1,14 +1,28 @@
 #!/usr/bin/env bash
 # Sourced by paperless-e2e.sh; all resources live in its newly owned namespace.
 
+metrics_probe_image() {
+  local rendered image
+  # Read the exact tested candidate, not the current checkout or an unpinned tag.
+  rendered=$("$HELM_BIN" template metrics-probe "$CANDIDATE_CHART" \
+    --namespace "$NAMESPACE" --show-only templates/tests/test-connection.yaml) || return 1
+  image=$(awk '$1 == "image:" { gsub(/"/, "", $2); print $2 }' <<<"$rendered")
+  if ! [[ "$image" =~ ^busybox:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$ ]]; then
+    echo "Expected exactly one pinned BusyBox image in the candidate Helm test" >&2
+    return 1
+  fi
+  printf '%s\n' "$image"
+}
+
 create_metrics_probe() {
-  local name=$1 access=$2
-  jq -n --arg name "$name" --arg access "$access" --arg namespace "$NAMESPACE" '
+  local name=$1 access=$2 image
+  image=$(metrics_probe_image) || return 1
+  jq -n --arg name "$name" --arg access "$access" --arg namespace "$NAMESPACE" --arg image "$image" '
     {apiVersion:"v1",kind:"Pod",metadata:{name:$name,namespace:$namespace,
       labels:{"paperless-e2e-metrics":$access}},spec:{automountServiceAccountToken:false,
       restartPolicy:"Never",securityContext:{runAsNonRoot:true,runAsUser:1000,
         seccompProfile:{type:"RuntimeDefault"}},containers:[{name:"probe",
-        image:"busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5",
+        image:$image,
         command:["sh","-c","sleep 1800"],securityContext:{allowPrivilegeEscalation:false,
           capabilities:{drop:["ALL"]}},resources:{requests:{cpu:"10m",memory:"16Mi"},
           limits:{cpu:"100m",memory:"32Mi"}}}]}}
